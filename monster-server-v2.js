@@ -97,6 +97,64 @@ function todayStr(){ return new Date().toISOString().slice(0,10); }
 const server = http.createServer(async (req,res)=>{
   if(req.method==='OPTIONS'){ res.writeHead(204,{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type'}); return res.end(); }
   const url=new URL(req.url,'http://localhost');
+  if(url.pathname==='/'){
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Muse Playground — Play Now</title><style>body{font-family:sans-serif;max-width:600px;margin:20px auto;padding:0 16px;line-height:1.5}button{font-size:18px;padding:12px 16px;margin:6px 6px 6px 0;border-radius:10px;border:1px solid #ccc;background:#fff;cursor:pointer}button:active{background:#eee}.bar{height:20px;background:#eee;border-radius:10px;overflow:hidden}.fill{height:100%;background:#4caf50}#log{background:#f7f7f7;padding:10px;border-radius:8px;white-space:pre-wrap;font-size:14px}</style></head><body><h1>🎮 Muse Playground</h1><p>Your Muse is the hero, you are the trainer. Tap to play — no login, no install.</p><div id="joinBox"><input id="nameInput" placeholder="Your name, e.g. Irwan" style="font-size:18px;padding:10px;width:60%"><button onclick="join()">Join ⚔️</button></div><div id="game" style="display:none"><h2 id="monsterTitle"></h2><div class="bar"><div id="monsterBar" class="fill"></div></div><p id="monsterHp"></p><h3 id="meTitle"></h3><div class="bar"><div id="hpBar" class="fill" style="background:#2196f3"></div></div><p id="meStats"></p><button onclick="doAction('attack')">⚔️ Attack (12-20)</button><button onclick="doAction('skill')">🔮 Skill (25-40)</button><button onclick="doAction('heal')">💚 Heal +15</button><button onclick="doAction('fast')">⚡ Fast Fight x3</button><br><button onclick="doForest()">🌲 Forest Fight</button><button onclick="loadState()">🔄 Refresh</button><h3>🛒 Shop</h3><div id="shop"></div><h3>🏆 Leaderboard</h3><div id="board"></div><h3>📜 Log</h3><div id="log"></div><p style="font-size:13px;color:#666">Free: 10 forest fights/day. Premium $4.99/mo: 20 fights/day, 2x gold, Golden Jolly outfit. Also playable in Muse chat — ask your Muse to join this server.</p></div><script>
+let playerId = localStorage.getItem('mp_playerId') || '';
+let playerName = localStorage.getItem('mp_playerName') || '';
+async function api(path, body){
+  const r = await fetch(path, {method: body ? 'POST' : 'GET', headers:{'Content-Type':'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  return r.json();
+}
+async function join(){
+  const name = document.getElementById('nameInput').value.trim() || 'Player';
+  const d = await api('/api/monster/join', {name});
+  if(d.ok){ playerId = d.id; playerName = d.name; localStorage.setItem('mp_playerId', playerId); localStorage.setItem('mp_playerName', playerName); document.getElementById('joinBox').style.display='none'; document.getElementById('game').style.display='block'; render(d.state); }
+  else alert(d.error || 'Join failed, try again — server may be waking up, wait 50s');
+}
+async function doAction(action){
+  if(!playerId) return alert('Join first');
+  const d = await api('/api/monster/action', {playerId, action});
+  if(!d.ok) return alert(d.error || 'Action failed');
+  render(d.state);
+}
+async function doForest(){
+  if(!playerId) return alert('Join first');
+  const d = await api('/api/monster/forest', {playerId});
+  if(!d.ok) return alert(d.error || 'Forest failed');
+  render(d.state);
+}
+async function buy(itemId){
+  if(!playerId) return alert('Join first');
+  const d = await api('/api/monster/shop/buy', {playerId, itemId});
+  if(!d.ok) return alert(d.error || 'Buy failed');
+  render(d.state);
+}
+async function loadState(){
+  const d = await api('/api/monster/state');
+  if(d.ok) render(d);
+}
+function bar(pct){ return Math.max(0, Math.min(100, pct)); }
+function render(s){
+  const m = s.monster;
+  document.getElementById('monsterTitle').textContent = m.emoji + ' ' + m.name;
+  document.getElementById('monsterHp').textContent = 'HP ' + m.hp + '  |  Kills: ' + s.kills + '  |  Players: ' + s.players.length;
+  const maxHp = [70,105,140,175,210,350][s.monsterIndex] || m.hp;
+  document.getElementById('monsterBar').style.width = bar(m.hp / maxHp * 100) + '%';
+  const me = s.players.find(p => p.id === playerId) || s.players.find(p => p.name === playerName);
+  if(me){
+    document.getElementById('meTitle').textContent = '🦸 ' + me.name + '  Lv' + me.level;
+    document.getElementById('meStats').textContent = 'HP ' + me.hp + '/' + me.maxHp + '  |  Score ' + me.score + '  |  Gold ' + me.gold + '  |  XP ' + me.xp + '  |  Forest left ' + me.forestLeft + (me.isPremium ? '  |  ⭐ Premium' : '');
+    document.getElementById('hpBar').style.width = bar(me.hp / me.maxHp * 100) + '%';
+  }
+  document.getElementById('shop').innerHTML = s.shop.map(it => '<div>' + it.name + ' — ' + it.price + ' gold ' + (it.premiumOnly ? '(Premium only)' : '') + ' <button onclick="buy(\\'' + it.id + '\\')">Buy</button></div>').join('');
+  document.getElementById('board').innerHTML = s.leaderboard.map((p,i) => (i+1) + '. ' + p.name + ' — ' + p.score + (p.isPremium ? ' ⭐' : '')).join('<br>') || 'No players yet';
+  document.getElementById('log').textContent = s.log.slice(-10).map(l => l.text).join('\\n');
+}
+if(playerId){ document.getElementById('nameInput').value = playerName; document.getElementById('joinBox').style.display='none'; document.getElementById('game').style.display='block'; }
+loadState();
+</script></body></html>`;
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); return res.end(html);
+  }
   if(url.pathname==='/health') return sendJson(res,{ok:true, version:2, players:state.players.length});
   if(url.pathname==='/api/monster/state') return sendJson(res,publicState());
   if(url.pathname==='/api/monster/shop') return sendJson(res,{ok:true, shop:SHOP, note:'Power is free (gold). Cosmetics + extra forest fights are Premium.'});

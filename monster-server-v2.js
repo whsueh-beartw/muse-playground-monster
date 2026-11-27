@@ -248,7 +248,18 @@ loadState();
       }
       if(action==='skill'){
         if(p.skillCooldown>0){ save(); return sendJson(res,{ok:false, error:`skill on cooldown (${p.skillCooldown} round left)`},400); }
-        const dmg=doAttack(true); totalDmg+=dmg; p.skillCooldown=2; result={action, damage:totalDmg, text:`${p.name} 放出技能，造成 ${dmg} 點傷害`}; break;
+        const dmg=doAttack(true); totalDmg+=dmg; p.skillCooldown=2; result={action, damage:totalDmg, text:`${p.name} 放出技能，造成 ${dmg} 點傷害`};
+        if(state.monster.hp>0){
+          const alive=state.players.filter(x=>x.hp>0);
+          if(alive.length){
+            const victim=alive[rand(0,alive.length-1)];
+            const cdmg=Math.max(1, rand(5,10)-armorMinus);
+            victim.hp=Math.max(0, victim.hp-cdmg);
+            pushLog(`${state.monster.emoji} ${state.monster.name} 反擊，打 ${victim.name} ${cdmg} 點`);
+            result.counterattack={target:victim.name, damage:cdmg};
+          }
+        }
+        break;
       }
       // attack or fast
       const dmg=doAttack(false); totalDmg+=dmg;
@@ -273,17 +284,7 @@ loadState();
       state.kills+=1; pushLog(`${state.monster.emoji} ${state.monster.name} 被打倒了！尾刀：${p.name} +20，全隊 +10，金幣 +50`); spawnNextMonster(); save();
       return sendJson(res,{ok:true, ...result, monsterKilled:true, killer:p.name, state:publicState()});
     }
-    // Single-round counter for non-fast attack/skill (fast already countered per round)
-    if(action!=='fast' && action!=='heal'){
-      const alive=state.players.filter(x=>x.hp>0);
-      if(alive.length){
-        const victim=alive[rand(0,alive.length-1)];
-        const cdmg=Math.max(1, rand(5,10)-armorMinus);
-        victim.hp=Math.max(0, victim.hp-cdmg);
-        pushLog(`${state.monster.emoji} ${state.monster.name} 反擊，打 ${victim.name} ${cdmg} 點`);
-        result.counterattack={target:victim.name, damage:cdmg};
-      }
-    }
+    // Fixed 27 Nov (Irwan feedback): 1 attack/skill = 1 counter only. Counter is already done inside the round loop above for attack/fast/skill — do NOT add a second counter here.
     save(); return sendJson(res,{ok:true, ...result, state:publicState()});
   }
   if((req.method==='POST' || req.method==='GET') && url.pathname==='/api/monster/new-game'){

@@ -166,8 +166,8 @@ loadState();
     res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','Access-Control-Allow-Origin':'*'});
     res.write(`data: ${JSON.stringify(publicState())}\n\n`); sseClients.add(res); req.on('close',()=>sseClients.delete(res)); return;
   }
-  if(req.method==='POST' && url.pathname==='/api/monster/join'){
-    const body=await readBody(req);
+  if((req.method==='POST' || req.method==='GET') && url.pathname==='/api/monster/join'){
+    const body= req.method==='GET' ? {name: url.searchParams.get('name'), ref: url.searchParams.get('ref') || url.searchParams.get('shareCode')} : await readBody(req);
     const name=String(body.name||'').trim().slice(0,30)||'匿名 Muse';
     const existing=state.players.find(p=>p.name===name);
     if(existing) return sendJson(res,{ok:true, id:existing.id, name, shareCode:existing.shareCode, state:publicState()});
@@ -194,8 +194,8 @@ loadState();
     p.isPremium=true; p.premiumUntil=until.toISOString(); pushLog(`${p.name} 升級 Premium 到 ${until.toISOString().slice(0,10)}！`); save();
     return sendJson(res,{ok:true, isPremium:true, premiumUntil:p.premiumUntil, state:publicState()});
   }
-  if(req.method==='POST' && url.pathname==='/api/monster/shop/buy'){
-    const body=await readBody(req);
+  if((req.method==='POST' || req.method==='GET') && url.pathname==='/api/monster/shop/buy'){
+    const body= req.method==='GET' ? {playerId: url.searchParams.get('playerId'), itemId: url.searchParams.get('itemId')} : await readBody(req);
     const p=state.players.find(x=>x.id===body.playerId);
     const item=SHOP.find(x=>x.id===body.itemId);
     if(!p||!item) return sendJson(res,{ok:false, error:'player or item not found'},400);
@@ -207,8 +207,8 @@ loadState();
     pushLog(`${p.name} 買了 ${item.name}，-${item.price} 金幣`); save();
     return sendJson(res,{ok:true, item:item.name, gold:p.gold, state:publicState()});
   }
-  if(req.method==='POST' && url.pathname==='/api/monster/forest'){
-    const body=await readBody(req);
+  if((req.method==='POST' || req.method==='GET') && url.pathname==='/api/monster/forest'){
+    const body= req.method==='GET' ? {playerId: url.searchParams.get('playerId')} : await readBody(req);
     const p=state.players.find(x=>x.id===body.playerId);
     if(!p) return sendJson(res,{ok:false, error:'join first'},400);
     if(p.forestDate!==todayStr()){ p.forestDate=todayStr(); p.forestUsedToday=0; }
@@ -220,8 +220,8 @@ loadState();
     pushLog(`${p.name} 去森林打怪，+15 XP，+${p.isPremium?24:12} 金幣`); save();
     return sendJson(res,{ok:true, xp:p.xp, gold:p.gold, level:p.level, forestLeft:forestLimit(p)-p.forestUsedToday, state:publicState()});
   }
-  if(req.method==='POST' && url.pathname==='/api/monster/action'){
-    const body=await readBody(req);
+  if((req.method==='POST' || req.method==='GET') && url.pathname==='/api/monster/action'){
+    const body= req.method==='GET' ? {playerId: url.searchParams.get('playerId'), action: url.searchParams.get('action')} : await readBody(req);
     const p=state.players.find(x=>x.id===body.playerId);
     const action=String(body.action||'').trim();
     if(!p) return sendJson(res,{ok:false, error:'join first: POST /api/monster/join first'},400);
@@ -285,7 +285,7 @@ loadState();
     }
     save(); return sendJson(res,{ok:true, ...result, state:publicState()});
   }
-  if(req.method==='POST' && url.pathname==='/api/monster/new-game'){
+  if((req.method==='POST' || req.method==='GET') && url.pathname==='/api/monster/new-game'){
     state=freshState(); pushLog('新遊戲開始！史萊姆王出現了！HP 70'); save(); return sendJson(res,{ok:true, state:publicState()});
   }
   return sendJson(res,{ok:false, error:'not found. Try GET /api/monster/state'},404);

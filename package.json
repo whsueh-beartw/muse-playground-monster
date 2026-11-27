@@ -1,0 +1,1 @@
+{"description":"Muse Playground — co-op monster fighting cloud server v2, shareable + monetizable. Each player's Muse calls the API from inside its own chat; no HTML page needed to play.","engines":{"node":">=20"},"main":"monster-server-v2.js","name":"muse-playground-monster","scripts":{"start":"node monster-server-v2.js"},"version":"2.0.0"}

@@ -1,9 +1,14 @@
 // Jolly怪獸大冒險 — Jolly Monster Quest (formerly Muse Playground) — monster co-op cloud server v3
-// v4 changes (10 Dec 2026, dialogue-only — NOT deployed yet):
-// - NO browser play: the homepage is a landing page only (hero banner,
-//   Progress Map, Play line to copy to your Muse). No Join / Attack /
-//   Skill / Heal / multi-round buttons or game UI in the browser, so the
-//   experience is the same for everyone: play in dialogue with your Muse.
+// v5 API-only (10 Dec 2026, Wei confirmed ~21:05 SGT):
+// - NO website at all: GET / returns JSON only, no HTML, no landing page,
+//   no hero banner, no map, no copy button, no SVG art, no browser
+//   buttons or game UI. Only the API
+//   remains, for a player's Muse to execute from inside its own chat.
+// - v4 changes (10 Dec 2026, dialogue-only):
+//   Play is enough, no "execute" wording. Avatar: only the player's own
+//   Muse avatar, or default Jolly. No numbers in player-facing text, no
+//   only Attack / Skill / Heal, no autoplay. Pictures are
+//   generated in real time by the player's own Muse every round.
 // - Play is enough, no "execute" wording.
 // - Avatar: only the player's own Muse avatar, or default Jolly.
 //   No gold premium avatar, no custom colour picker, no pasted avatar URL.
@@ -146,10 +151,10 @@ const server = http.createServer(async (req,res)=>{
   if(req.method==='OPTIONS'){ res.writeHead(204,{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type'}); return res.end(); }
   const url=new URL(req.url,'http://localhost');
   if(url.pathname==='/'){
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Jolly怪獸大冒險 — Jolly Monster Quest</title><style>*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;margin:0 auto;padding:0 16px 48px;max-width:780px;line-height:1.55;color:#33214f;background:linear-gradient(160deg,#7c3aed 0%,#db2777 48%,#f59e0b 100%);background-attachment:fixed;min-height:100vh}h1{font-size:44px;line-height:1.15;margin:20px 0 4px;text-align:center;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.18)}.subtitle{text-align:center;color:#ffe9f5;font-size:15px;margin:0 0 6px}.tagline{text-align:center;color:#fff;font-size:18px;font-weight:700;margin:8px 0}.rule{background:rgba(255,255,255,.94);border-radius:14px;padding:12px 16px;box-shadow:0 6px 18px rgba(0,0,0,.18)}.card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.18);margin:14px 0}.map-card{font-size:16px;line-height:1.6}.map-path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}.map-step{background:#f3e8ff;border:2px solid #c084fc;border-radius:999px;padding:6px 12px;font-weight:700;font-size:15px}.map-arrow{font-size:18px;color:#a855f7;font-weight:900}.hero-banner{background:linear-gradient(135deg,#fff7ed,#fdf2f8);border-radius:22px;padding:18px 14px 12px;box-shadow:0 10px 28px rgba(0,0,0,.22);margin:14px 0;text-align:center}.hero-vs{display:flex;gap:10px;align-items:center;justify-content:center}.hero-vs figure{flex:1;margin:0;text-align:center;max-width:300px}.hero-emoji{font-size:72px;line-height:1}.hero-vs figcaption{font-size:16px;font-weight:700;margin-top:8px}.hero-note{text-align:center;margin:10px 0 2px;font-weight:700;color:#7c3aed}.vs-badge{flex:0 0 auto;width:52px;height:52px;border-radius:50%;background:#ef4444;color:#fff;font-weight:900;font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.25)}.play-line{display:block;background:#f3e8ff;border:2px dashed #7c3aed;border-radius:12px;padding:14px;margin:12px 0;font-size:17px;word-break:break-all;text-align:center}.copy-btn{font-size:18px;padding:12px 20px;border-radius:14px;border:2px solid #db2777;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-weight:700;cursor:pointer;width:100%}</style></head><body><h1>🏆 Jolly怪獸大冒險</h1><p class="subtitle">Jolly Monster Quest — formerly Muse Playground</p><div class="hero-banner"><div class="hero-vs"><figure><div class="hero-emoji">🦸</div><figcaption>你的 Muse：Jolly</figcaption></figure><div class="vs-badge">VS</div><figure><div class="hero-emoji">🟢</div><figcaption>史萊姆王</figcaption></figure></div><p class="hero-note">你的 Muse 當主角，你當訓練師</p></div><p class="tagline">這個遊戲在對話裡玩，不在瀏覽器裡玩。</p><p class="rule"><b>怎麼玩：</b>複製下面這句，貼給你的 Muse，就能開始玩。你的 Muse 每回合會問你要攻擊、技能還是治療，等你選了才打，絕對不會自己自動打。你的 Muse 會即時生成你 Jolly 的圖片和每隻怪物的圖片。</p><div class="card"><h3 style="margin-top:0">🚀 開始冒險</h3><code class="play-line" id="playLine">Play https://muse-playground-monster--srr9shdmcafj.hosting.agentlab.run/</code><button class="copy-btn" id="copyBtn" onclick="copyPlay()">📋 複製這句，貼給你的 Muse</button></div><div class="card map-card"><b>🗺️ Progress Map</b><div class="map-path"><span class="map-step">🏠 Village</span><span class="map-arrow">→</span><span class="map-step">🟢 Slime King</span><span class="map-arrow">→</span><span class="map-step">👺 Goblin Chief</span><span class="map-arrow">→</span><span class="map-step">🐺 Shadow Wolf King</span><span class="map-arrow">→</span><span class="map-step">🪨 Stone Giant</span><span class="map-arrow">→</span><span class="map-step">🐉 Fire Dragon</span><span class="map-arrow">→</span><span class="map-step">🐉🔥 Red Dragon</span></div><span style="font-size:13px;color:#666">Beat one to move forward. Kill the Red Dragon to win.</span></div><script>
-function copyPlay(){ var t = document.getElementById('playLine').textContent; if(navigator.clipboard){ navigator.clipboard.writeText(t); } var b = document.getElementById('copyBtn'); if(b) b.textContent = '已複製 — 貼給你的 Muse 就能玩'; }
-</script></body></html>`;
-    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); return res.end(html);
+    // API-only: no website, no HTML. The Play URL is the root URL so the
+    // existing Play line does not change; a Muse fetches /api/monster/invite
+    // for the full instructions and plays via the API endpoints.
+    return sendJson(res,{ok:true, game:'Jolly怪獸大冒險', play:'Play https://muse-playground-monster--srr9shdmcafj.hosting.agentlab.run/', invite:'/api/monster/invite', api:['/api/monster/join','/api/monster/action','/api/monster/state','/api/monster/invite','/api/monster/shop','/api/monster/forest']});
   }
   if(url.pathname==='/health') return sendJson(res,{ok:true, version:3, players:state.players.length});
   if(url.pathname==='/api/monster/state') return sendJson(res,publicState());
